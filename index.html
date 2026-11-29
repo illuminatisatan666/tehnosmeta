@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ТехноСмета — Профессиональный расчет ремонта</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <header>
+        <h1>🛠 ТехноСмета</h1>
+        <p class="subtitle">Профессиональный расчет с технологическим обоснованием по СП и ГОСТ</p>
+    </header>
+
+    <nav class="stage-nav">
+        <button class="stage-btn active" data-stage="1">1. Помещение</button>
+        <button class="stage-btn" data-stage="2">2. Конструктив</button>
+        <button class="stage-btn" data-stage="3">3. Материалы</button>
+        <button class="stage-btn" data-stage="4">4. Проверка СП</button>
+        <button class="stage-btn" data-stage="5">5. Отчет</button>
+    </nav>
+
+    <main>
+        <!-- Этап 1: Помещение -->
+        <section id="stage-1" class="stage active">
+            <h2>📍 Параметры помещения</h2>
+
+            <div class="form-group">
+                <label for="project-name">Название проекта:</label>
+                <input type="text" id="project-name" placeholder="Например: Квартира в Анапе, ул. Ленина 42">
+            </div>
+
+            <div class="form-group">
+                <label for="room-type">Тип помещения:</label>
+                <select id="room-type">
+                    <option value="">-- Выберите тип --</option>
+                    <option value="Санузел совмещенный">Санузел совмещенный</option>
+                    <option value="Ванная">Ванная</option>
+                    <option value="Туалет">Туалет</option>
+                    <option value="Кухня">Кухня</option>
+                    <option value="Жилая комната">Жилая комната</option>
+                    <option value="Коридор">Коридор</option>
+                    <option value="Балкон">Балкон</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="room-length">Длина (м):</label>
+                    <input type="number" id="room-length" step="0.1" min="0" placeholder="2.5">
+                </div>
+                <div class="form-group">
+                    <label for="room-width">Ширина (м):</label>
+                    <input type="number" id="room-width" step="0.1" min="0" placeholder="1.8">
+                </div>
+                <div class="form-group">
+                    <label for="room-height">Высота (м):</label>
+                    <input type="number" id="room-height" step="0.1" min="0" placeholder="2.7">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="building-type">Тип здания:</label>
+                <select id="building-type">
+                    <option value="Монолит">Монолит</option>
+                    <option value="Панель">Панель</option>
+                    <option value="Кирпич">Кирпич</option>
+                    <option value="Газоблок">Газоблок</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="floor-type">Тип перекрытия:</label>
+                <select id="floor-type">
+                    <option value="Бетонная плита">Бетонная плита (новостройка)</option>
+                    <option value="Деревянное перекрытие">Деревянное перекрытие (старый фонд)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="region">Регион:</label>
+                <select id="region">
+                    <option value="Анапа">Анапа (коэф. 1.05)</option>
+                    <option value="Крымск">Крымск (коэф. 1.03)</option>
+                    <option value="Краснодар">Краснодар (коэф. 1.0)</option>
+                </select>
+            </div>
+
+            <button class="action-btn" onclick="saveProject()">💾 Сохранить проект</button>
+            <div id="project-status" class="status-message"></div>
+        </section>
+
+        <!-- Этап 2: Конструктив -->
+        <section id="stage-2" class="stage">
+            <h2>🔧 Конструктивные решения</h2>
+            <div id="nodes-container">
+                <p>Загрузка узлов...</p>
+            </div>
+        </section>
+
+        <!-- Этап 3: Материалы -->
+        <section id="stage-3" class="stage">
+            <h2>📦 Материалы и цены</h2>
+            <div id="materials-container">
+                <p>Загрузка материалов...</p>
+            </div>
+        </section>
+
+        <!-- Этап 4: Проверка СП -->
+        <section id="stage-4" class="stage">
+            <h2>⚙️ Инженерная проверка по СП</h2>
+            <div id="validation-container">
+                <p>Загрузка правил...</p>
+            </div>
+        </section>
+
+        <!-- Этап 5: Отчет -->
+        <section id="stage-5" class="stage">
+            <h2>📄 Итоговый отчет</h2>
+            <div id="report-container">
+                <p>Нажмите "Сгенерировать отчет"</p>
+            </div>
+            <button class="action-btn" onclick="generateReport()">📊 Сгенерировать отчет</button>
+        </section>
+    </main>
+
+    <footer>
+        <p>ТехноСмета v1.0 | Обновлено: 29.11.2026</p>
+    </footer>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
