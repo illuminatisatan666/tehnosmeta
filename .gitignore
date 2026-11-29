@@ -1,0 +1,17 @@
+# Не публикуем Excel-базы
+excel/
+*.xlsx
+*.xls
+
+# Не публикуем Python-кэш
+__pycache__/
+*.pyc
+
+# Не публикуем временные файлы
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+
+# Но JSON-файлы (результат конвертации) ПУБЛИКУЕМ
+!data/*.json

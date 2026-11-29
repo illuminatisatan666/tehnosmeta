@@ -10,45 +10,12 @@ const REGION_COEFFICIENTS = {
     'Краснодар': 1.0
 };
 
-// Правила из СП (загружаются из sp_rules.json)
-let spRules = {
-    minScreedThickness: {
-        'Бетонная плита': 20,      // мм, по СП 29.13330.2011 п.8.14
-        'Плавающая': 40,           // мм
-        'Над трубами': 45          // мм над трубой
-    },
-    maxLoad: {
-        'Жилая комната': 150,      // кг/м², по СП 20.13330.2016
-        'Санузел': 200,            // кг/м²
-        'Балкон': 400              // кг/м²
-    },
-    screedLoadPerCm: 22            // кг/м² на 1 см толщины ЦПС
-};
-
-// Загрузка данных при старте
-window.addEventListener('load', async function() {
-    await loadData();
+// Загрузка при старте
+window.addEventListener('load', function() {
     setupNavigation();
     loadSavedProject();
+    loadData(); // Загружаем данные, но не блокируем интерфейс
 });
-
-// Загрузка JSON-файлов
-async function loadData() {
-    try {
-        const [materialsRes, laborRes] = await Promise.all([
-            fetch('data/materials.json'),
-            fetch('data/labor_rates.json')
-        ]);
-
-        materialsData = (await materialsRes.json()).materials;
-        laborRates = (await laborRes.json()).rates;
-
-        console.log(`✅ Загружено ${materialsData.length} материалов`);
-        console.log(`✅ Загружено ${laborRates.length} расценок на работы`);
-    } catch (error) {
-        console.error('❌ Ошибка загрузки данных:', error);
-    }
-}
 
 // Навигация между этапами
 function setupNavigation() {
@@ -70,6 +37,31 @@ function setupNavigation() {
     });
 }
 
+// Загрузка данных (не блокирует работу)
+async function loadData() {
+    try {
+        const materialsRes = await fetch('data/materials.json');
+        if (materialsRes.ok) {
+            const materialsJson = await materialsRes.json();
+            materialsData = materialsJson.materials || [];
+            console.log(`✅ Загружено ${materialsData.length} материалов`);
+        } else {
+            console.log('⚠️ materials.json не найден, используем заглушку');
+        }
+
+        const laborRes = await fetch('data/labor_rates.json');
+        if (laborRes.ok) {
+            const laborJson = await laborRes.json();
+            laborRates = laborJson.rates || [];
+            console.log(`✅ Загружено ${laborRates.length} расценок`);
+        } else {
+            console.log('⚠️ labor_rates.json не найден');
+        }
+    } catch (error) {
+        console.log('⚠️ Данные не загружены, работаем в демо-режиме');
+    }
+}
+
 // Сохранение проекта
 function saveProject() {
     currentProject = {
@@ -84,32 +76,42 @@ function saveProject() {
         savedAt: new Date().toISOString()
     };
 
-    if (!currentProject.name || !currentProject.roomType || !currentProject.length) {
-        showStatus('Пожалуйста, заполните все обязательные поля', 'error');
+    // Валидация
+    if (!currentProject.name || !currentProject.roomType || !currentProject.length || !currentProject.width) {
+        showStatus('❌ Заполните название, тип помещения и размеры', 'error');
         return;
     }
 
+    // Сохранение в LocalStorage
     localStorage.setItem('currentProject', JSON.stringify(currentProject));
 
+    // Расчет площадей
     const floorArea = (currentProject.length * currentProject.width).toFixed(2);
     const wallArea = (2 * (currentProject.length + currentProject.width) * currentProject.height).toFixed(2);
 
     showStatus(`✅ Проект сохранен! Пол: ${floorArea} м², Стены: ${wallArea} м²`, 'success');
+
+    console.log('Проект сохранен:', currentProject);
 }
 
 // Загрузка сохраненного проекта
 function loadSavedProject() {
     const saved = localStorage.getItem('currentProject');
     if (saved) {
-        currentProject = JSON.parse(saved);
-        document.getElementById('project-name').value = currentProject.name || '';
-        document.getElementById('room-type').value = currentProject.roomType || '';
-        document.getElementById('room-length').value = currentProject.length || '';
-        document.getElementById('room-width').value = currentProject.width || '';
-        document.getElementById('room-height').value = currentProject.height || '';
-        document.getElementById('building-type').value = currentProject.buildingType || 'Монолит';
-        document.getElementById('floor-type').value = currentProject.floorType || 'Бетонная плита';
-        document.getElementById('region').value = currentProject.region || 'Анапа';
+        try {
+            currentProject = JSON.parse(saved);
+            document.getElementById('project-name').value = currentProject.name || '';
+            document.getElementById('room-type').value = currentProject.roomType || '';
+            document.getElementById('room-length').value = currentProject.length || '';
+            document.getElementById('room-width').value = currentProject.width || '';
+            document.getElementById('room-height').value = currentProject.height || '';
+            document.getElementById('building-type').value = currentProject.buildingType || 'Монолит';
+            document.getElementById('floor-type').value = currentProject.floorType || 'Бетонная плита';
+            document.getElementById('region').value = currentProject.region || 'Анапа';
+            console.log('✅ Загружен сохраненный проект');
+        } catch (e) {
+            console.log('❌ Ошибка загрузки сохраненного проекта');
+        }
     }
 }
 
@@ -118,7 +120,24 @@ function loadNodes() {
     const container = document.getElementById('nodes-container');
 
     if (!currentProject || !currentProject.roomType) {
-        container.innerHTML = '<p>⚠️ Сначала заполните параметры помещения на Этапе 1</p>';
+        container.innerHTML = '<p style="color: #e74c3c;">⚠️ Сначала заполните параметры помещения на Этапе 1 и нажмите "Сохранить проект"</p>';
+        return;
+    }
+
+    if (materialsData.length === 0) {
+        container.innerHTML = `
+            <h3>Рекомендуемые узлы для "${currentProject.roomType}"</h3>
+            <div style="background: #fff3cd; padding: 15px; border-radius: 5px; margin: 15px 0;">
+                <strong>⚠️ База материалов ещё не загружена</strong><br>
+                Для полноценной работы нужно запустить Python-скрипт конвертации Excel в JSON.<br>
+                Пока показываем демо-данные.
+            </div>
+            <div class="material-card">
+                <h3>Демо: ГИ пола (Ceresit CL 51)</h3>
+                <p>Расход: 1.5 кг/м²</p>
+                <p>Цена: 650 ₽/кг</p>
+            </div>
+        `;
         return;
     }
 
@@ -135,7 +154,6 @@ function loadNodes() {
 
     let html = `<h3>Рекомендуемые узлы для "${currentProject.roomType}"</h3>`;
 
-    // Группируем по категориям
     const grouped = {};
     relevantMaterials.forEach(m => {
         if (!grouped[m.category]) grouped[m.category] = [];
@@ -165,13 +183,23 @@ function loadMaterials() {
     const container = document.getElementById('materials-container');
 
     if (!currentProject) {
-        container.innerHTML = '<p>⚠️ Сначала заполните параметры помещения</p>';
+        container.innerHTML = '<p style="color: #e74c3c;">⚠️ Сначала заполните параметры помещения</p>';
         return;
     }
 
     const regionCoeff = REGION_COEFFICIENTS[currentProject.region] || 1.0;
 
-    // Показываем материалы с ценами
+    if (materialsData.length === 0) {
+        container.innerHTML = `
+            <h3>Материалы (${currentProject.region}, коэф. ${regionCoeff})</h3>
+            <div style="background: #fff3cd; padding: 15px; border-radius: 5px; margin: 15px 0;">
+                <strong>⚠️ База материалов ещё не загружена</strong><br>
+                Запустите Python-скрипт для конвертации Excel в JSON.
+            </div>
+        `;
+        return;
+    }
+
     const withPrices = materialsData.filter(m =>
         m.price_baucenter || m.price_lemana || m.price_local
     );
@@ -179,7 +207,7 @@ function loadMaterials() {
     let html = `<h3>Материалы с ценами (${currentProject.region}, коэф. ${regionCoeff})</h3>`;
     html += `<p>Всего позиций с ценами: ${withPrices.length} из ${materialsData.length}</p>`;
 
-    withPrices.slice(0, 20).forEach(m => {  // Показываем первые 20 для теста
+    withPrices.slice(0, 20).forEach(m => {
         const avgPrice = calculateAveragePrice(m, regionCoeff);
         html += `
             <div class="material-card">
@@ -195,7 +223,7 @@ function loadMaterials() {
     container.innerHTML = html;
 }
 
-// Расчет средней цены с региональным коэффициентом
+// Расчет средней цены
 function calculateAveragePrice(material, coefficient) {
     const prices = [material.price_baucenter, material.price_lemana, material.price_local].filter(p => p);
     if (prices.length === 0) return 0;
@@ -208,115 +236,15 @@ function runValidation() {
     const container = document.getElementById('validation-container');
 
     if (!currentProject) {
-        container.innerHTML = '<p>⚠️ Сначала заполните параметры помещения</p>';
+        container.innerHTML = '<p style="color: #e74c3c;">⚠️ Сначала заполните параметры помещения</p>';
         return;
     }
 
     let html = '<h3>Результаты проверки по СП</h3>';
 
-    // Проверка 1: Тип перекрытия
+    // Проверка типа перекрытия
     if (currentProject.floorType === 'Деревянное перекрытие') {
         html += `
             <div class="warning-box">
                 🚨 <strong>Деревянное перекрытие!</strong><br>
                 Мокрая стяжка ЦПС ЗАПРЕЩЕНА. Используйте только:<br>
-                • Сухая стяжка Кнауф Суперпол (25 кг/м²)<br>
-                • Руспанель (20 кг/м²)<br>
-                • Quick Deck + утеплитель (30 кг/м²)
-            </div>
-        `;
-    } else {
-        html += `<div class="success-box">✅ Бетонное перекрытие — допустимы все типы стяжек</div>`;
-    }
-
-    // Проверка 2: Нагрузка на перекрытие
-    const maxLoad = spRules.maxLoad[currentProject.roomType] || 150;
-    html += `
-        <div class="success-box">
-            ✅ Допустимая нагрузка для "${currentProject.roomType}": <strong>${maxLoad} кг/м²</strong>
-            (по СП 20.13330.2016, таблица 8.3)
-        </div>
-    `;
-
-    // Проверка 3: Минимальная толщина стяжки
-    html += `
-        <div class="success-box">
-            ✅ Минимальные толщины стяжки (СП 29.13330.2011, п.8.14):<br>
-            • По плите (связанная): <strong>20 мм</strong><br>
-            • Плавающая (по утеплителю): <strong>40 мм</strong><br>
-            • Над трубами (тёплый пол): <strong>45 мм над трубой</strong>
-        </div>
-    `;
-
-    container.innerHTML = html;
-}
-
-// Генерация отчета (Этап 5)
-function generateReport() {
-    const container = document.getElementById('report-container');
-
-    if (!currentProject) {
-        container.innerHTML = '<p>⚠️ Нет данных проекта</p>';
-        return;
-    }
-
-    const floorArea = (currentProject.length * currentProject.width).toFixed(2);
-    const wallArea = (2 * (currentProject.length + currentProject.width) * currentProject.height).toFixed(2);
-    const regionCoeff = REGION_COEFFICIENTS[currentProject.region] || 1.0;
-
-    let html = `
-        <h3>📋 Отчет по проекту: ${currentProject.name}</h3>
-        <p><strong>Дата:</strong> ${new Date().toLocaleDateString('ru-RU')}</p>
-        <p><strong>Регион:</strong> ${currentProject.region} (коэф. ${regionCoeff})</p>
-
-        <h4>Параметры помещения</h4>
-        <ul>
-            <li>Тип: ${currentProject.roomType}</li>
-            <li>Размеры: ${currentProject.length} × ${currentProject.width} × ${currentProject.height} м</li>
-            <li>Площадь пола: ${floorArea} м²</li>
-            <li>Площадь стен: ${wallArea} м²</li>
-            <li>Тип здания: ${currentProject.buildingType}</li>
-            <li>Перекрытие: ${currentProject.floorType}</li>
-        </ul>
-
-        <h4>Нормативная база</h4>
-        <ul>
-            <li>СП 29.13330.2011 — Полы</li>
-            <li>СП 20.13330.2016 — Нагрузки и воздействия</li>
-            <li>ГОСТ 3916.1-2021 — Фанера</li>
-            <li>СанПиН 2.1.3684-21 — Санитарные требования</li>
-        </ul>
-
-        <h4>⚠️ Важные предупреждения</h4>
-        <ul>
-            <li>При деревянном перекрытии — только сухие системы</li>
-            <li>Эпоксидная затирка требует клей класса C2</li>
-            <li>Фанера ФСФ запрещена внутри жилых помещений</li>
-            <li>Проникающая гидроизоляция (Пенетрон) — только по бетону</li>
-        </ul>
-    `;
-
-    container.innerHTML = html;
-}
-
-// Вспомогательные функции
-function getCategoryName(code) {
-    const names = {
-        'WP': 'Гидроизоляция',
-        'SC': 'Стяжка и полы',
-        'WL': 'Стены и штукатурка',
-        'TL': 'Плитка и клей',
-        'IN': 'Изоляция',
-        'PL': 'Сантехника',
-        'PT': 'Отделка',
-        'PR': 'Грунтовки',
-        'GM': 'Гипсовые материалы'
-    };
-    return names[code] || code;
-}
-
-function showStatus(message, type) {
-    const statusEl = document.getElementById('project-status');
-    statusEl.textContent = message;
-    statusEl.className = `status-message ${type}`;
-    setTimeout(() => { statusEl.style.display = 'none'; }, 5000);
